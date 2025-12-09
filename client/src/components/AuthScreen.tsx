@@ -11,14 +11,6 @@ interface AuthScreenProps {
   mode?: "login" | "register";
 }
 
-const ASCII_LOGO = `
-██╗   ██╗ █████╗ ██╗   ██╗██╗  ████████╗    ███████╗
-██║   ██║██╔══██╗██║   ██║██║  ╚══██╔══╝    ╚════██║
-██║   ██║███████║██║   ██║██║     ██║   █████╗  ██╔╝
-╚██╗ ██╔╝██╔══██║██║   ██║██║     ██║   ╚════╝ ██╔╝ 
- ╚████╔╝ ██║  ██║╚██████╔╝███████╗██║         ██║  
-  ╚═══╝  ╚═╝  ╚═╝ ╚═════╝ ╚══════╝╚═╝         ╚═╝  
-`;
 
 export default function AuthScreen({
   onAuthenticated,
@@ -151,13 +143,16 @@ export default function AuthScreen({
         backgroundRepeat: 'no-repeat',
       }}
     >
-      {/* Extremely dim dark overlay */}
-      <div className="absolute inset-0 bg-black/90" />
+      {/* Dark overlay - more visible background */}
+      <div className="absolute inset-0 bg-black/70" />
       
       <div className="w-full max-w-2xl space-y-6 relative z-10">
-        <pre className="text-primary text-xs md:text-sm terminal-glow text-center overflow-x-auto">
-          {ASCII_LOGO}
-        </pre>
+        <div 
+          className="text-primary text-4xl md:text-6xl terminal-glow text-center tracking-wider"
+          style={{ fontFamily: 'Jacquard12, monospace' }}
+        >
+          VAULT-7
+        </div>
         
         <p className="text-center text-muted-foreground text-sm">
           ENCRYPTED FILE STORAGE // HARDWARE AUTHENTICATION REQUIRED
