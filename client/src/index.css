@@ -43,9 +43,12 @@
   --chart-3: 197 37% 24%;
   --chart-4: 220 70% 32%;
   --chart-5: 280 65% 28%;
-  --font-sans: Open Sans, sans-serif;
-  --font-serif: Georgia, serif;
-  --font-mono: Menlo, monospace;
+  --font-sans: 'JetBrains Mono', 'Fira Code', monospace;
+  --font-serif: 'JetBrains Mono', monospace;
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
+  --terminal-green: 142 100% 50%;
+  --terminal-green-dim: 142 70% 35%;
+  --terminal-glow: 0 0 10px hsl(142 100% 50% / 0.5);
   --radius: .5rem;
   --shadow-2xs: 0px 2px 0px 0px hsl(0 0% 0% / 0.00);
   --shadow-xs: 0px 2px 0px 0px hsl(0 0% 0% / 0.00);
@@ -88,45 +91,48 @@
 }
 
 .dark {
-  --button-outline: rgba(255,255,255, .10);
-  --badge-outline: rgba(255,255,255, .05);
+  --button-outline: rgba(0,255,100, .15);
+  --badge-outline: rgba(0,255,100, .10);
   --opaque-button-border-intensity: 9;
-  --elevate-1: rgba(255,255,255, .04);
-  --elevate-2: rgba(255,255,255, .09);
-  --background: 0 0% 4%;
-  --foreground: 144 100% 96%;
-  --border: 0 0% 12%;
-  --card: 0 0% 6%;
-  --card-foreground: 144 100% 96%;
-  --card-border: 0 0% 9%;
-  --sidebar: 0 0% 8%;
-  --sidebar-foreground: 144 100% 96%;
-  --sidebar-border: 0 0% 11%;
-  --sidebar-primary: 142 76% 36%;
-  --sidebar-primary-foreground: 144 100% 96%;
-  --sidebar-accent: 0 0% 12%;
-  --sidebar-accent-foreground: 144 100% 96%;
-  --sidebar-ring: 142 76% 36%;
-  --popover: 0 0% 10%;
-  --popover-foreground: 144 100% 96%;
-  --popover-border: 0 0% 13%;
-  --primary: 142 76% 36%;
-  --primary-foreground: 144 100% 96%;
-  --secondary: 0 0% 14%;
-  --secondary-foreground: 144 100% 96%;
-  --muted: 0 0% 13%;
-  --muted-foreground: 144 20% 75%;
-  --accent: 142 10% 12%;
-  --accent-foreground: 144 100% 96%;
-  --destructive: 0 84% 28%;
-  --destructive-foreground: 0 0% 98%;
-  --input: 0 0% 25%;
-  --ring: 142 76% 36%;
-  --chart-1: 142 76% 65%;
-  --chart-2: 173 58% 70%;
-  --chart-3: 197 37% 68%;
-  --chart-4: 220 70% 72%;
-  --chart-5: 280 65% 75%;
+  --elevate-1: rgba(0,255,100, .04);
+  --elevate-2: rgba(0,255,100, .09);
+  --background: 0 0% 0%;
+  --foreground: 142 100% 50%;
+  --border: 142 50% 15%;
+  --card: 0 0% 3%;
+  --card-foreground: 142 100% 50%;
+  --card-border: 142 50% 12%;
+  --sidebar: 0 0% 2%;
+  --sidebar-foreground: 142 100% 50%;
+  --sidebar-border: 142 50% 12%;
+  --sidebar-primary: 142 100% 50%;
+  --sidebar-primary-foreground: 0 0% 0%;
+  --sidebar-accent: 142 50% 8%;
+  --sidebar-accent-foreground: 142 100% 50%;
+  --sidebar-ring: 142 100% 50%;
+  --popover: 0 0% 3%;
+  --popover-foreground: 142 100% 50%;
+  --popover-border: 142 50% 15%;
+  --primary: 142 100% 50%;
+  --primary-foreground: 0 0% 0%;
+  --secondary: 142 30% 10%;
+  --secondary-foreground: 142 100% 50%;
+  --muted: 142 20% 8%;
+  --muted-foreground: 142 50% 45%;
+  --accent: 142 30% 10%;
+  --accent-foreground: 142 100% 50%;
+  --destructive: 0 100% 50%;
+  --destructive-foreground: 0 0% 0%;
+  --input: 142 30% 20%;
+  --ring: 142 100% 50%;
+  --chart-1: 142 100% 50%;
+  --chart-2: 142 80% 60%;
+  --chart-3: 142 60% 50%;
+  --chart-4: 142 40% 40%;
+  --chart-5: 142 20% 30%;
+  --terminal-green: 142 100% 50%;
+  --terminal-green-dim: 142 70% 35%;
+  --terminal-glow: 0 0 10px hsl(142 100% 50% / 0.5);
   --shadow-2xs: 0px 2px 0px 0px hsl(0 0% 0% / 0.00);
   --shadow-xs: 0px 2px 0px 0px hsl(0 0% 0% / 0.00);
   --shadow-sm: 0px 2px 0px 0px hsl(0 0% 0% / 0.00), 0px 1px 2px -1px hsl(0 0% 0% / 0.00);
@@ -171,7 +177,80 @@
   }
 
   body {
-    @apply font-sans antialiased bg-background text-foreground;
+    @apply font-mono antialiased bg-background text-foreground;
+  }
+
+  /* Terminal scanline effect */
+  .scanlines::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.15),
+      rgba(0, 0, 0, 0.15) 1px,
+      transparent 1px,
+      transparent 2px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* Terminal text glow */
+  .terminal-glow {
+    text-shadow: 0 0 5px hsl(142 100% 50% / 0.5), 0 0 10px hsl(142 100% 50% / 0.3);
+  }
+
+  /* Blinking cursor */
+  .cursor-blink {
+    animation: blink 1s step-end infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+
+  /* Terminal typing animation */
+  .typing-effect {
+    overflow: hidden;
+    white-space: nowrap;
+    animation: typing 2s steps(40, end);
+  }
+
+  @keyframes typing {
+    from { width: 0; }
+    to { width: 100%; }
+  }
+
+  /* Pulse animation for status indicators */
+  .pulse-green {
+    animation: pulse-green 2s infinite;
+  }
+
+  @keyframes pulse-green {
+    0%, 100% { box-shadow: 0 0 0 0 hsl(142 100% 50% / 0.4); }
+    50% { box-shadow: 0 0 0 8px hsl(142 100% 50% / 0); }
+  }
+
+  /* ASCII box styling */
+  .ascii-box {
+    border: 2px solid hsl(142 100% 50%);
+    box-shadow: 0 0 10px hsl(142 100% 50% / 0.3), inset 0 0 20px hsl(142 100% 50% / 0.05);
+  }
+
+  /* Progress bar terminal style */
+  .terminal-progress {
+    background: repeating-linear-gradient(
+      90deg,
+      hsl(142 100% 50%),
+      hsl(142 100% 50%) 8px,
+      transparent 8px,
+      transparent 10px
+    );
   }
 }
 
