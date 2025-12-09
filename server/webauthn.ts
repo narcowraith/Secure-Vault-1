@@ -15,8 +15,33 @@ import { storage } from "./storage";
 import type { WebauthnCredential } from "@shared/schema";
 
 const RP_NAME = "VAULT-7 Secure Storage";
-const RP_ID = process.env.RP_ID || "localhost";
-const ORIGIN = process.env.ORIGIN || `http://localhost:5000`;
+
+function getWebAuthnConfig() {
+  const replitDevDomain = process.env.REPLIT_DEV_DOMAIN;
+  const replitDomains = process.env.REPLIT_DOMAINS;
+  
+  if (replitDevDomain) {
+    return {
+      rpId: replitDevDomain,
+      origin: `https://${replitDevDomain}`,
+    };
+  }
+  
+  if (replitDomains) {
+    const primaryDomain = replitDomains.split(',')[0];
+    return {
+      rpId: primaryDomain,
+      origin: `https://${primaryDomain}`,
+    };
+  }
+  
+  return {
+    rpId: process.env.RP_ID || "localhost",
+    origin: process.env.ORIGIN || "http://localhost:5000",
+  };
+}
+
+const { rpId: RP_ID, origin: ORIGIN } = getWebAuthnConfig();
 
 const CHALLENGE_TIMEOUT_MS = 5 * 60 * 1000;
 
