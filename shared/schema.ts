@@ -62,7 +62,7 @@ export const rateLimits = pgTable("rate_limits", {
   ipAddress: text("ip_address").notNull(),
   endpoint: text("endpoint").notNull(),
   count: integer("count").notNull().default(1),
-  windowStart: timestamp("window_start").defaultNow().notNull(),
+  windowStart: timestamp("window_start").notNull().defaultNow(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
