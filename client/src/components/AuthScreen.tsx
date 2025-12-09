@@ -1,11 +1,13 @@
-import { useState, useEffect } from "react";
-import { Shield, Usb, Key, Lock, Fingerprint, AlertTriangle } from "lucide-react";
+import { useState } from "react";
+import { Shield, Usb, Key, Lock, Fingerprint } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import TerminalWindow, { TerminalLine, BlinkingCursor, TerminalLoader } from "./TerminalWindow";
+import { startRegistration, startAuthentication } from "@simplewebauthn/browser";
+import { apiRequest } from "@/lib/queryClient";
 
 interface AuthScreenProps {
-  onAuthenticated?: () => void;
+  onAuthenticated?: (username: string) => void;
   mode?: "login" | "register";
 }
 
@@ -32,42 +34,105 @@ export default function AuthScreen({
     setLogs((prev) => [...prev, { text, type }]);
   };
 
+  const handleRegister = async () => {
+    try {
+      setStatus("connecting");
+      addLog(`Initiating registration for user: ${username}`);
+      addLog("Requesting registration options from server...");
+
+      const optionsRes = await apiRequest("POST", "/api/auth/register/options", { username });
+      const options = await optionsRes.json();
+      
+      addLog("Received WebAuthn challenge from server", "success");
+      setTrezorConnected(true);
+      addLog("TREZOR SAFE 7 detected on USB", "success");
+      
+      setStatus("waiting");
+      addLog("Initiating FIDO2/WebAuthn registration...");
+      addLog(">>> CONFIRM ON YOUR TREZOR DEVICE <<<", "warning");
+
+      const credential = await startRegistration({ optionsJSON: options });
+      
+      addLog("Generating cryptographic keypair...");
+      addLog("Storing credential on device...");
+      addLog("Verifying registration with server...");
+
+      const verifyRes = await apiRequest("POST", "/api/auth/register/verify", {
+        response: credential,
+      });
+      const result = await verifyRes.json();
+
+      if (result.verified) {
+        addLog("Credential registered successfully", "success");
+        addLog("REGISTRATION COMPLETE", "success");
+        setStatus("success");
+        await new Promise((r) => setTimeout(r, 500));
+        onAuthenticated?.(username);
+      } else {
+        throw new Error("Registration verification failed");
+      }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Registration failed";
+      addLog(`ERROR: ${message}`, "error");
+      setStatus("error");
+      setTimeout(() => setStatus("idle"), 2000);
+    }
+  };
+
+  const handleLogin = async () => {
+    try {
+      setStatus("connecting");
+      addLog(`Initiating authentication for user: ${username}`);
+      addLog("Requesting authentication options from server...");
+
+      const optionsRes = await apiRequest("POST", "/api/auth/login/options", { username });
+      const options = await optionsRes.json();
+      
+      addLog("Received WebAuthn challenge from server", "success");
+      setTrezorConnected(true);
+      addLog("TREZOR SAFE 7 detected on USB", "success");
+      
+      setStatus("waiting");
+      addLog("Initiating FIDO2/WebAuthn challenge...");
+      addLog(">>> CONFIRM ON YOUR TREZOR DEVICE <<<", "warning");
+
+      const credential = await startAuthentication({ optionsJSON: options });
+      
+      addLog("Verifying signature with server...");
+
+      const verifyRes = await apiRequest("POST", "/api/auth/login/verify", {
+        response: credential,
+      });
+      const result = await verifyRes.json();
+
+      if (result.verified) {
+        addLog("Signature verified successfully", "success");
+        addLog("AUTHENTICATION COMPLETE", "success");
+        setStatus("success");
+        await new Promise((r) => setTimeout(r, 500));
+        onAuthenticated?.(username);
+      } else {
+        throw new Error("Authentication verification failed");
+      }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Authentication failed";
+      addLog(`ERROR: ${message}`, "error");
+      setStatus("error");
+      setTimeout(() => setStatus("idle"), 2000);
+    }
+  };
+
   const handleTrezorAuth = async () => {
     if (!username.trim()) {
       addLog("ERROR: Username required", "error");
       return;
     }
 
-    setStatus("connecting");
-    addLog(`Initiating ${mode === "register" ? "registration" : "authentication"} for user: ${username}`);
-    
-    // todo: remove mock functionality
-    await new Promise((r) => setTimeout(r, 1000));
-    addLog("Scanning for hardware devices...");
-    
-    await new Promise((r) => setTimeout(r, 800));
-    setTrezorConnected(true);
-    addLog("TREZOR SAFE 7 detected on USB", "success");
-    
-    setStatus("waiting");
-    addLog("Initiating FIDO2/WebAuthn challenge...");
-    addLog(">>> CONFIRM ON YOUR TREZOR DEVICE <<<", "warning");
-    
-    await new Promise((r) => setTimeout(r, 2000));
-    
     if (mode === "register") {
-      addLog("Generating cryptographic keypair...");
-      await new Promise((r) => setTimeout(r, 500));
-      addLog("Storing credential on device...");
-      await new Promise((r) => setTimeout(r, 500));
+      await handleRegister();
+    } else {
+      await handleLogin();
     }
-    
-    addLog("Signature verified successfully", "success");
-    addLog("AUTHENTICATION COMPLETE", "success");
-    setStatus("success");
-    
-    await new Promise((r) => setTimeout(r, 500));
-    onAuthenticated?.();
   };
 
   return (

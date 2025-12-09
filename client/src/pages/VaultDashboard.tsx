@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Header from "@/components/Header";
 import FileList, { FileItem } from "@/components/FileList";
 import UploadZone from "@/components/UploadZone";
@@ -12,55 +12,21 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FolderOpen, Upload, Terminal } from "lucide-react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
-// todo: remove mock functionality
-const mockFiles: FileItem[] = [
-  {
-    id: "1",
-    name: "financial_records_2024.xlsx",
-    encryptedName: "a7f3b2c1d8e9f0a1b2c3d4e5f6a7b8c9...d92e.enc",
-    size: 2457600,
-    type: "file",
-    modified: "2024-12-08",
-    encrypted: true,
-  },
-  {
-    id: "2",
-    name: "contracts",
-    encryptedName: "b8c4a3d2e1f0a9b8c7d6e5f4a3b2c1d0...e31f.dir",
-    size: 0,
-    type: "folder",
-    modified: "2024-12-07",
-    encrypted: true,
-  },
-  {
-    id: "3",
-    name: "private_keys.txt",
-    encryptedName: "c9d5b4e3f2a1b0c9d8e7f6a5b4c3d2e1...f42g.enc",
-    size: 4096,
-    type: "file",
-    modified: "2024-12-06",
-    encrypted: true,
-  },
-  {
-    id: "4",
-    name: "backup_wallet.json",
-    encryptedName: "d0e6c5f4a3b2c1d0e9f8a7b6c5d4e3f2...g53h.enc",
-    size: 8192,
-    type: "file",
-    modified: "2024-12-05",
-    encrypted: true,
-  },
-  {
-    id: "5",
-    name: "important_docs.pdf",
-    encryptedName: "e1f7d6a5b4c3d2e1f0a9b8c7d6e5f4a3...h64i.enc",
-    size: 15728640,
-    type: "file",
-    modified: "2024-12-04",
-    encrypted: true,
-  },
-];
+interface EncryptedFile {
+  id: number;
+  userId: number;
+  originalName: string;
+  encryptedName: string;
+  mimeType: string;
+  size: number;
+  iv: string;
+  salt: string;
+  encryptedData: string;
+  createdAt: string;
+}
 
 interface VaultDashboardProps {
   username?: string;
@@ -71,7 +37,6 @@ export default function VaultDashboard({
   username = "operator",
   onLogout,
 }: VaultDashboardProps) {
-  const [files, setFiles] = useState<FileItem[]>(mockFiles);
   const [currentPath, setCurrentPath] = useState("/vault");
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("files");
@@ -85,6 +50,48 @@ export default function VaultDashboard({
     },
   ]);
 
+  const { data: apiFiles = [], isLoading } = useQuery<EncryptedFile[]>({
+    queryKey: ["/api/files"],
+  });
+
+  const files: FileItem[] = apiFiles.map((f) => ({
+    id: String(f.id),
+    name: f.originalName,
+    encryptedName: f.encryptedName,
+    size: f.size,
+    type: "file" as const,
+    modified: f.createdAt ? new Date(f.createdAt).toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
+    encrypted: true,
+  }));
+
+  const uploadMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const arrayBuffer = await file.arrayBuffer();
+      const base64Data = btoa(
+        new Uint8Array(arrayBuffer).reduce((data, byte) => data + String.fromCharCode(byte), "")
+      );
+      
+      const res = await apiRequest("POST", "/api/files/upload", {
+        fileName: file.name,
+        mimeType: file.type || "application/octet-stream",
+        fileData: base64Data,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/files"] });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (fileId: string) => {
+      await apiRequest("DELETE", `/api/files/${fileId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/files"] });
+    },
+  });
+
   const addLog = (action: string, details?: string, type: LogEntry["type"] = "info") => {
     const entry: LogEntry = {
       id: Math.random().toString(36).substr(2, 9),
@@ -96,17 +103,43 @@ export default function VaultDashboard({
     setLogs((prev) => [...prev, entry]);
   };
 
-  const handleDownload = (file: FileItem) => {
+  const handleDownload = async (file: FileItem) => {
     addLog("FILE_DOWNLOAD_STARTED", `Decrypting ${file.name}...`);
-    // todo: remove mock functionality
-    setTimeout(() => {
+    try {
+      const res = await fetch(`/api/files/${file.id}/download`, { credentials: "include" });
+      if (!res.ok) throw new Error("Download failed");
+      
+      const data = await res.json();
+      const binaryString = atob(data.data);
+      const bytes = new Uint8Array(binaryString.length);
+      for (let i = 0; i < binaryString.length; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+      }
+      
+      const blob = new Blob([bytes], { type: data.mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = data.fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      
       addLog("FILE_DOWNLOADED", `${file.name} decrypted and downloaded`, "success");
-    }, 1000);
+    } catch (error) {
+      addLog("FILE_DOWNLOAD_FAILED", `Failed to download ${file.name}`, "error");
+    }
   };
 
-  const handleDelete = (file: FileItem) => {
-    setFiles((prev) => prev.filter((f) => f.id !== file.id));
-    addLog("FILE_DELETED", `${file.name} permanently removed`, "success");
+  const handleDelete = async (file: FileItem) => {
+    addLog("FILE_DELETE_STARTED", `Removing ${file.name}...`);
+    try {
+      await deleteMutation.mutateAsync(file.id);
+      addLog("FILE_DELETED", `${file.name} permanently removed`, "success");
+    } catch (error) {
+      addLog("FILE_DELETE_FAILED", `Failed to delete ${file.name}`, "error");
+    }
   };
 
   const handleView = (file: FileItem) => {
@@ -118,25 +151,16 @@ export default function VaultDashboard({
     addLog("DIRECTORY_CHANGED", `Navigated to ${path}`);
   };
 
-  const handleUpload = (uploadedFiles: File[]) => {
-    uploadedFiles.forEach((file) => {
+  const handleUpload = async (uploadedFiles: File[]) => {
+    for (const file of uploadedFiles) {
       addLog("FILE_UPLOAD_STARTED", `Encrypting ${file.name}...`);
-      
-      // todo: remove mock functionality
-      setTimeout(() => {
-        const newFile: FileItem = {
-          id: Math.random().toString(36).substr(2, 9),
-          name: file.name,
-          encryptedName: Math.random().toString(36).substr(2, 32) + ".enc",
-          size: file.size,
-          type: "file",
-          modified: new Date().toISOString().split("T")[0],
-          encrypted: true,
-        };
-        setFiles((prev) => [newFile, ...prev]);
+      try {
+        await uploadMutation.mutateAsync(file);
         addLog("FILE_UPLOADED", `${file.name} encrypted and stored`, "success");
-      }, 2000);
-    });
+      } catch (error) {
+        addLog("FILE_UPLOAD_FAILED", `Failed to upload ${file.name}`, "error");
+      }
+    }
   };
 
   const handleLogout = () => {
@@ -181,14 +205,20 @@ export default function VaultDashboard({
           <div className="flex-1 overflow-hidden flex">
             <div className="flex-1 overflow-auto p-4">
               <TabsContent value="files" className="mt-0 h-full">
-                <FileList
-                  files={files}
-                  currentPath={currentPath}
-                  onDownload={handleDownload}
-                  onDelete={handleDelete}
-                  onView={handleView}
-                  onNavigate={handleNavigate}
-                />
+                {isLoading ? (
+                  <div className="text-center text-muted-foreground py-8">
+                    Loading encrypted files...
+                  </div>
+                ) : (
+                  <FileList
+                    files={files}
+                    currentPath={currentPath}
+                    onDownload={handleDownload}
+                    onDelete={handleDelete}
+                    onView={handleView}
+                    onNavigate={handleNavigate}
+                  />
+                )}
               </TabsContent>
 
               <TabsContent value="upload" className="mt-0">
