@@ -10,10 +10,9 @@ import { apiRequest } from "@/lib/queryClient";
 
 interface SessionData {
   authenticated: boolean;
-  user?: {
-    id: number;
-    username: string;
-  };
+  username?: string;
+  userId?: string;
+  csrfToken?: string;
 }
 
 function AppContent() {
@@ -48,7 +47,7 @@ function AppContent() {
   }
 
   const isAuthenticated = session?.authenticated ?? false;
-  const username = session?.user?.username ?? "operator";
+  const username = session?.username || "user";
 
   return (
     <>

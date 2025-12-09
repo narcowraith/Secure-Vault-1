@@ -6,6 +6,7 @@ import { z } from "zod";
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
+  registrationIp: text("registration_ip"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -56,8 +57,28 @@ export const webauthnChallenges = pgTable("webauthn_challenges", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const rateLimits = pgTable("rate_limits", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  ipAddress: text("ip_address").notNull(),
+  endpoint: text("endpoint").notNull(),
+  count: integer("count").notNull().default(1),
+  windowStart: timestamp("window_start").defaultNow().notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const userSettings = pgTable("user_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }).unique(),
+  sessionTimeout: integer("session_timeout").notNull().default(1800),
+  autoLock: boolean("auto_lock").notNull().default(true),
+  twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
+  registrationIp: true,
 });
 
 export const insertWebauthnCredentialSchema = createInsertSchema(webauthnCredentials).omit({
@@ -81,6 +102,17 @@ export const insertWebauthnChallengeSchema = createInsertSchema(webauthnChalleng
   createdAt: true,
 });
 
+export const insertRateLimitSchema = createInsertSchema(rateLimits).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertUserSettingsSchema = createInsertSchema(userSettings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
@@ -95,3 +127,9 @@ export type AuditLog = typeof auditLogs.$inferSelect;
 
 export type InsertWebauthnChallenge = z.infer<typeof insertWebauthnChallengeSchema>;
 export type WebauthnChallenge = typeof webauthnChallenges.$inferSelect;
+
+export type InsertRateLimit = z.infer<typeof insertRateLimitSchema>;
+export type RateLimit = typeof rateLimits.$inferSelect;
+
+export type InsertUserSettings = z.infer<typeof insertUserSettingsSchema>;
+export type UserSettings = typeof userSettings.$inferSelect;

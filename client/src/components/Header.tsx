@@ -13,6 +13,7 @@ interface HeaderProps {
   onNavigate?: (path: string) => void;
   onLogout?: () => void;
   onUpload?: () => void;
+  onSettings?: () => void;
 }
 
 export default function Header({
@@ -20,6 +21,7 @@ export default function Header({
   onNavigate,
   onLogout,
   onUpload,
+  onSettings,
 }: HeaderProps) {
   const pathParts = currentPath.split("/").filter(Boolean);
 
@@ -81,7 +83,10 @@ export default function Header({
               <Upload className="w-4 h-4 mr-2" />
               Upload
             </DropdownMenuItem>
-            <DropdownMenuItem data-testid="menu-settings">
+            <DropdownMenuItem 
+              data-testid="menu-settings"
+              onClick={onSettings}
+            >
               <Settings className="w-4 h-4 mr-2" />
               Settings
             </DropdownMenuItem>

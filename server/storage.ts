@@ -1,11 +1,13 @@
 import { db } from "./db";
-import { eq, and, lt, desc } from "drizzle-orm";
+import { eq, and, lt, desc, sql, gte } from "drizzle-orm";
 import {
   users,
   webauthnCredentials,
   encryptedFiles,
   auditLogs,
   webauthnChallenges,
+  rateLimits,
+  userSettings,
   type User,
   type InsertUser,
   type WebauthnCredential,
@@ -16,39 +18,47 @@ import {
   type InsertAuditLog,
   type WebauthnChallenge,
   type InsertWebauthnChallenge,
+  type RateLimit,
+  type InsertRateLimit,
+  type UserSettings,
+  type InsertUserSettings,
 } from "@shared/schema";
 
 export interface IStorage {
-  // Users
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  countUsersByIp(ipAddress: string): Promise<number>;
   
-  // WebAuthn Credentials
   getCredentialsByUserId(userId: string): Promise<WebauthnCredential[]>;
   getCredentialByCredentialId(credentialId: string): Promise<WebauthnCredential | undefined>;
   createCredential(credential: InsertWebauthnCredential): Promise<WebauthnCredential>;
   updateCredentialCounter(credentialId: string, counter: number): Promise<void>;
   
-  // WebAuthn Challenges
   createChallenge(challenge: InsertWebauthnChallenge): Promise<WebauthnChallenge>;
   getChallenge(challenge: string): Promise<WebauthnChallenge | undefined>;
   deleteChallenge(challenge: string): Promise<void>;
   cleanupExpiredChallenges(): Promise<void>;
   
-  // Encrypted Files
   getFilesByUserId(userId: string): Promise<EncryptedFile[]>;
   getFileById(id: string, userId: string): Promise<EncryptedFile | undefined>;
   createFile(file: InsertEncryptedFile): Promise<EncryptedFile>;
   deleteFile(id: string, userId: string): Promise<boolean>;
+  getTotalStorageByUserId(userId: string): Promise<number>;
   
-  // Audit Logs
   getLogsByUserId(userId: string, limit?: number): Promise<AuditLog[]>;
   createLog(log: InsertAuditLog): Promise<AuditLog>;
+  
+  checkRateLimit(ipAddress: string, endpoint: string, maxRequests: number, windowSeconds: number): Promise<boolean>;
+  incrementRateLimit(ipAddress: string, endpoint: string): Promise<void>;
+  cleanupExpiredRateLimits(): Promise<void>;
+  
+  getUserSettings(userId: string): Promise<UserSettings | undefined>;
+  createUserSettings(settings: InsertUserSettings): Promise<UserSettings>;
+  updateUserSettings(userId: string, settings: Partial<InsertUserSettings>): Promise<UserSettings | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
-  // Users
   async getUser(id: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
     return user;
@@ -64,7 +74,14 @@ export class DatabaseStorage implements IStorage {
     return newUser;
   }
 
-  // WebAuthn Credentials
+  async countUsersByIp(ipAddress: string): Promise<number> {
+    const result = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(users)
+      .where(eq(users.registrationIp, ipAddress));
+    return result[0]?.count || 0;
+  }
+
   async getCredentialsByUserId(userId: string): Promise<WebauthnCredential[]> {
     return db.select().from(webauthnCredentials).where(eq(webauthnCredentials.userId, userId));
   }
@@ -89,7 +106,6 @@ export class DatabaseStorage implements IStorage {
       .where(eq(webauthnCredentials.credentialId, credentialId));
   }
 
-  // WebAuthn Challenges
   async createChallenge(challenge: InsertWebauthnChallenge): Promise<WebauthnChallenge> {
     const [newChallenge] = await db.insert(webauthnChallenges).values(challenge).returning();
     return newChallenge;
@@ -111,7 +127,6 @@ export class DatabaseStorage implements IStorage {
     await db.delete(webauthnChallenges).where(lt(webauthnChallenges.expiresAt, new Date()));
   }
 
-  // Encrypted Files
   async getFilesByUserId(userId: string): Promise<EncryptedFile[]> {
     return db
       .select()
@@ -141,7 +156,14 @@ export class DatabaseStorage implements IStorage {
     return result.length > 0;
   }
 
-  // Audit Logs
+  async getTotalStorageByUserId(userId: string): Promise<number> {
+    const result = await db
+      .select({ total: sql<number>`COALESCE(SUM(size), 0)::int` })
+      .from(encryptedFiles)
+      .where(eq(encryptedFiles.userId, userId));
+    return result[0]?.total || 0;
+  }
+
   async getLogsByUserId(userId: string, limit: number = 100): Promise<AuditLog[]> {
     return db
       .select()
@@ -154,6 +176,80 @@ export class DatabaseStorage implements IStorage {
   async createLog(log: InsertAuditLog): Promise<AuditLog> {
     const [newLog] = await db.insert(auditLogs).values(log).returning();
     return newLog;
+  }
+
+  async checkRateLimit(ipAddress: string, endpoint: string, maxRequests: number, windowSeconds: number): Promise<boolean> {
+    const windowStart = new Date(Date.now() - windowSeconds * 1000);
+    
+    const [result] = await db
+      .select({ count: sql<number>`COALESCE(SUM(count), 0)::int` })
+      .from(rateLimits)
+      .where(
+        and(
+          eq(rateLimits.ipAddress, ipAddress),
+          eq(rateLimits.endpoint, endpoint),
+          gte(rateLimits.windowStart, windowStart)
+        )
+      );
+    
+    return (result?.count || 0) < maxRequests;
+  }
+
+  async incrementRateLimit(ipAddress: string, endpoint: string): Promise<void> {
+    const windowStart = new Date();
+    windowStart.setSeconds(0, 0);
+    
+    const [existing] = await db
+      .select()
+      .from(rateLimits)
+      .where(
+        and(
+          eq(rateLimits.ipAddress, ipAddress),
+          eq(rateLimits.endpoint, endpoint),
+          eq(rateLimits.windowStart, windowStart)
+        )
+      );
+    
+    if (existing) {
+      await db
+        .update(rateLimits)
+        .set({ count: existing.count + 1 })
+        .where(eq(rateLimits.id, existing.id));
+    } else {
+      await db.insert(rateLimits).values({
+        ipAddress,
+        endpoint,
+        count: 1,
+        windowStart,
+      });
+    }
+  }
+
+  async cleanupExpiredRateLimits(): Promise<void> {
+    const expiryTime = new Date(Date.now() - 3600 * 1000);
+    await db.delete(rateLimits).where(lt(rateLimits.windowStart, expiryTime));
+  }
+
+  async getUserSettings(userId: string): Promise<UserSettings | undefined> {
+    const [settings] = await db
+      .select()
+      .from(userSettings)
+      .where(eq(userSettings.userId, userId));
+    return settings;
+  }
+
+  async createUserSettings(settings: InsertUserSettings): Promise<UserSettings> {
+    const [newSettings] = await db.insert(userSettings).values(settings).returning();
+    return newSettings;
+  }
+
+  async updateUserSettings(userId: string, settings: Partial<InsertUserSettings>): Promise<UserSettings | undefined> {
+    const [updated] = await db
+      .update(userSettings)
+      .set({ ...settings, updatedAt: new Date() })
+      .where(eq(userSettings.userId, userId))
+      .returning();
+    return updated;
   }
 }
 
