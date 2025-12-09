@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Shield, Usb, Key, Lock, Fingerprint } from "lucide-react";
+import stormyLighthouse from "@assets/stormy-lighthouse.jpg";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import TerminalWindow, { TerminalLine, BlinkingCursor, TerminalLoader } from "./TerminalWindow";
@@ -137,21 +138,21 @@ export default function AuthScreen({
     <div 
       className="min-h-screen flex items-center justify-center p-4 scanlines relative"
       style={{
-        backgroundImage: `url('https://images.stockcake.com/public/c/8/2/c82015b6-4399-4d94-beee-ec4d3c3baae0/stormy-lighthouse-cliff-stockcake.jpg')`,
+        backgroundImage: `url(${stormyLighthouse})`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         backgroundRepeat: 'no-repeat',
       }}
     >
-      {/* Dark overlay - subtle for visible background */}
-      <div className="absolute inset-0 bg-black/40" />
+      {/* Dark overlay - minimal for prominent background */}
+      <div className="absolute inset-0 bg-black/25" />
       
       <div className="w-full max-w-2xl space-y-6 relative z-10">
         <div 
           className="text-primary text-4xl md:text-6xl terminal-glow text-center tracking-wider"
           style={{ fontFamily: 'Jacquard12, monospace' }}
         >
-          CARTEL
+          Cartel
         </div>
         
         <p className="text-center text-muted-foreground text-sm">
