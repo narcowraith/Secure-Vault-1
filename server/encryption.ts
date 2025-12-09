@@ -7,6 +7,17 @@ const SALT_LENGTH = 32;
 const TAG_LENGTH = 16;
 const PBKDF2_ITERATIONS = 600000;
 
+function getMasterKey(): string {
+  const masterKey = process.env.ENCRYPTION_MASTER_KEY;
+  if (!masterKey) {
+    throw new Error("ENCRYPTION_MASTER_KEY environment variable is required for security");
+  }
+  if (masterKey.length < 32) {
+    throw new Error("ENCRYPTION_MASTER_KEY must be at least 32 characters");
+  }
+  return masterKey;
+}
+
 export function generateSalt(): string {
   return crypto.randomBytes(SALT_LENGTH).toString("base64");
 }
@@ -16,8 +27,10 @@ export function generateIV(): string {
 }
 
 export function deriveKey(userId: string, salt: string): Buffer {
+  const masterKey = getMasterKey();
+  const combinedSecret = `${masterKey}:${userId}`;
   const saltBuffer = Buffer.from(salt, "base64");
-  return crypto.pbkdf2Sync(userId, saltBuffer, PBKDF2_ITERATIONS, KEY_LENGTH, "sha256");
+  return crypto.pbkdf2Sync(combinedSecret, saltBuffer, PBKDF2_ITERATIONS, KEY_LENGTH, "sha256");
 }
 
 export function encryptData(data: Buffer, userId: string): {
