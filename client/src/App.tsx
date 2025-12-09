@@ -1,12 +1,12 @@
+import { useEffect } from "react";
 import { Switch, Route } from "wouter";
-import { queryClient } from "./lib/queryClient";
+import { queryClient, setCsrfToken, apiRequest } from "./lib/queryClient";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import AuthScreen from "@/components/AuthScreen";
 import VaultDashboard from "@/pages/VaultDashboard";
 import NotFound from "@/pages/not-found";
-import { apiRequest } from "@/lib/queryClient";
 
 interface SessionData {
   authenticated: boolean;
@@ -21,6 +21,12 @@ function AppContent() {
     retry: false,
     staleTime: 0,
   });
+
+  useEffect(() => {
+    if (session?.csrfToken) {
+      setCsrfToken(session.csrfToken);
+    }
+  }, [session?.csrfToken]);
 
   const handleAuthenticated = (username: string) => {
     refetch();

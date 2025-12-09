@@ -341,7 +341,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/auth/logout", requireAuth, async (req, res) => {
+  app.post("/api/auth/logout", requireAuth, verifyCsrf, async (req, res) => {
     const userId = req.session.userId;
     
     await storage.createLog({
@@ -397,7 +397,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/files/upload", requireAuth, await rateLimit("upload", RATE_LIMIT_MAX_UPLOAD), async (req, res) => {
+  app.post("/api/files/upload", requireAuth, verifyCsrf, await rateLimit("upload", RATE_LIMIT_MAX_UPLOAD), async (req, res) => {
     try {
       const { fileName, fileData, mimeType } = req.body;
       const userId = req.session.userId!;
@@ -547,7 +547,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/files/:id", requireAuth, async (req, res) => {
+  app.delete("/api/files/:id", requireAuth, verifyCsrf, async (req, res) => {
     try {
       const userId = req.session.userId!;
       const fileId = req.params.id;
@@ -615,7 +615,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/settings", requireAuth, async (req, res) => {
+  app.patch("/api/settings", requireAuth, verifyCsrf, async (req, res) => {
     try {
       const { sessionTimeout, autoLock, twoFactorEnabled } = req.body;
       const updates: any = {};
