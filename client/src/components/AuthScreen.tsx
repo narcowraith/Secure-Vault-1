@@ -142,8 +142,19 @@ export default function AuthScreen({
   };
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4 scanlines">
-      <div className="w-full max-w-2xl space-y-6">
+    <div 
+      className="min-h-screen flex items-center justify-center p-4 scanlines relative"
+      style={{
+        backgroundImage: `url('https://images.stockcake.com/public/c/8/2/c82015b6-4399-4d94-beee-ec4d3c3baae0/stormy-lighthouse-cliff-stockcake.jpg')`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
+      }}
+    >
+      {/* Extremely dim dark overlay */}
+      <div className="absolute inset-0 bg-black/90" />
+      
+      <div className="w-full max-w-2xl space-y-6 relative z-10">
         <pre className="text-primary text-xs md:text-sm terminal-glow text-center overflow-x-auto">
           {ASCII_LOGO}
         </pre>
