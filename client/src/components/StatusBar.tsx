@@ -34,11 +34,16 @@ export default function StatusBar({
   };
 
   const formatStorage = (bytes: number) => {
-    const mb = bytes / (1024 * 1024);
-    if (mb >= 1024) {
-      return (mb / 1024).toFixed(1) + " GB";
+    const kb = bytes / 1024;
+    const mb = kb / 1024;
+    const gb = mb / 1024;
+    if (gb >= 1) {
+      return gb.toFixed(1) + " GB";
     }
-    return mb.toFixed(0) + " MB";
+    if (mb >= 1) {
+      return mb.toFixed(1) + " MB";
+    }
+    return kb.toFixed(0) + " KB";
   };
 
   const storagePercent = (storageUsed / storageTotal) * 100;
