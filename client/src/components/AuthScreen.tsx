@@ -143,15 +143,15 @@ export default function AuthScreen({
         backgroundRepeat: 'no-repeat',
       }}
     >
-      {/* Dark overlay - more visible background */}
-      <div className="absolute inset-0 bg-black/70" />
+      {/* Dark overlay - subtle for visible background */}
+      <div className="absolute inset-0 bg-black/40" />
       
       <div className="w-full max-w-2xl space-y-6 relative z-10">
         <div 
           className="text-primary text-4xl md:text-6xl terminal-glow text-center tracking-wider"
           style={{ fontFamily: 'Jacquard12, monospace' }}
         >
-          VAULT-7
+          CARTEL
         </div>
         
         <p className="text-center text-muted-foreground text-sm">
