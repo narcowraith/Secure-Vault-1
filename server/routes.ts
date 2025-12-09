@@ -252,6 +252,8 @@ export async function registerRoutes(
       const verification = await verifyRegistration(userId, response, challenge);
 
       if (verification.verified) {
+        req.session.csrfToken = generateCsrfToken();
+        
         await storage.createLog({
           userId,
           action: "REGISTRATION_COMPLETE",
@@ -261,7 +263,11 @@ export async function registerRoutes(
           type: "success",
         });
 
-        res.json({ verified: true, username: req.session.username });
+        res.json({ 
+          verified: true, 
+          username: req.session.username,
+          csrfToken: req.session.csrfToken,
+        });
       } else {
         res.status(400).json({ error: "Verification failed" });
       }

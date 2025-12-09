@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import TerminalWindow, { TerminalLine, BlinkingCursor, TerminalLoader } from "./TerminalWindow";
 import { startRegistration, startAuthentication } from "@simplewebauthn/browser";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, setCsrfToken } from "@/lib/queryClient";
 
 interface AuthScreenProps {
   onAuthenticated?: (username: string) => void;
@@ -63,6 +63,9 @@ export default function AuthScreen({
       const result = await verifyRes.json();
 
       if (result.verified) {
+        if (result.csrfToken) {
+          setCsrfToken(result.csrfToken);
+        }
         addLog("Credential registered successfully", "success");
         addLog("REGISTRATION COMPLETE", "success");
         setStatus("success");
@@ -106,6 +109,9 @@ export default function AuthScreen({
       const result = await verifyRes.json();
 
       if (result.verified) {
+        if (result.csrfToken) {
+          setCsrfToken(result.csrfToken);
+        }
         addLog("Signature verified successfully", "success");
         addLog("AUTHENTICATION COMPLETE", "success");
         setStatus("success");
